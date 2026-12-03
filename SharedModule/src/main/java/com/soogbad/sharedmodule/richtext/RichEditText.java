@@ -672,23 +672,24 @@ public class RichEditText extends AppCompatEditText {
 
     // fix selection highlight to only cover the text and not the entire line width
     private final Paint selectionHighlightPaint;
+    private final Path selectionPath = new Path();
     private void drawTightSelectionHighlight(Canvas canvas) {
         Layout layout = getLayout();
         if(layout == null) return;
         int selectionStart = Math.min(getSelectionStart(), getSelectionEnd()); int selectionEnd = Math.max(getSelectionStart(), getSelectionEnd());
         if(selectionStart == selectionEnd) return;
-        int paddingLeft = getTotalPaddingLeft(); int paddingTop = getTotalPaddingTop();
+        // the native selection path handles bidi text correctly but spans the full width on wrapped lines, so clip it to each line's text
+        layout.getSelectionPath(selectionStart, selectionEnd, selectionPath);
+        canvas.save();
+        canvas.translate(getTotalPaddingLeft(), getTotalPaddingTop());
         int firstLine = layout.getLineForOffset(selectionStart); int lastLine = layout.getLineForOffset(selectionEnd);
         for(int line = firstLine; line <= lastLine; line++) {
-            int lineStart = layout.getLineStart(line); int lineVisibleEnd = layout.getLineVisibleEnd(line);
-            int lineSelectionStart = Math.max(selectionStart, lineStart); int lineSelectionEnd = Math.min(selectionEnd, lineVisibleEnd);
-            if(lineSelectionStart >= lineSelectionEnd) continue;
-            float selectionStartHorizontal = layout.getPrimaryHorizontal(lineSelectionStart) + paddingLeft; float selectionEndHorizontal = layout.getPrimaryHorizontal(lineSelectionEnd) + paddingLeft;
-            if(lineSelectionEnd == layout.getLineStart(line + 1) && line != lastLine)
-                selectionEndHorizontal = layout.getLineRight(line) + paddingLeft;
-            float top = layout.getLineTop(line) + paddingTop; float bottom = layout.getLineBottom(line) + paddingTop;
-            canvas.drawRect(Math.min(selectionStartHorizontal, selectionEndHorizontal), top, Math.max(selectionStartHorizontal, selectionEndHorizontal), bottom, selectionHighlightPaint);
+            canvas.save();
+            canvas.clipRect(layout.getLineLeft(line), layout.getLineTop(line), layout.getLineRight(line), layout.getLineBottom(line));
+            canvas.drawPath(selectionPath, selectionHighlightPaint);
+            canvas.restore();
         }
+        canvas.restore();
     }
 
 }
